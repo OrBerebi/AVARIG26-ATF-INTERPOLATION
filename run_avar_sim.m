@@ -24,15 +24,20 @@ arraysetup.fs           = fs_proc;
     BSM_toolbox.GetArrayPositions(arraysetup.arrayType, arraysetup.M, 0);
 
 % Define dynamic path for the unified run
-results_dir_path = sprintf("%s/results/Unified_Monte_Carlo_Simulations/", base_path);
+results_dir_path = sprintf("%s/results/06_05_Unified_Monte_Carlo_Simulations/", base_path);
 if ~exist(results_dir_path, 'dir'), mkdir(results_dir_path); end
 
 % =========================================================================
 % Define Conditions (Starting with Anechoic)
 fov_conditions = ["Inside"];
-drr_conditions = [999]; % 999 = Infinity (Anechoic)
-room_types = ["small"]; % Doesn't matter much for Anechoic
-target_counts = [1, 2]; % Simplify test to 1 and 2 targets for speed
+%drr_conditions = [999]; % 999 = Infinity (Anechoic)
+%drr_conditions = [0]; % 999 = Infinity (Anechoic)
+
+%room_types = ["small"]; % Doesn't matter much for Anechoic
+%target_counts = [1, 2]; % Simplify test to 1 and 2 targets for speed
+drr_conditions = [999];
+room_types = ["small"];
+target_counts = [1,2,3];
 
 fprintf('Starting Automated Unified Pipeline...\n');
 
@@ -58,10 +63,10 @@ for f = 1:length(fov_conditions)
         results_txt    = fullfile(results_dir_path, sprintf('Extraction_Results_%s.txt', cond_name));
         
         % --- STAGE 1: Generate (Agnostic to Interp Method) ---
-        monte_carlo_01_generate_data(base_path, drr_val, fov_cond, room_types, target_counts, data_dir, scenarios_file, arraysetup);
+        %monte_carlo_01_generate_data(base_path, drr_val, fov_cond, room_types, target_counts, data_dir, scenarios_file, arraysetup);
         
         % --- STAGE 2: Evaluate (Runs ALL Interp Methods) ---
-        monte_carlo_02_evaluate_data(base_path, data_dir, scenarios_file, results_dir, arraysetup, fs_proc, interp_methods);
+        %monte_carlo_02_evaluate_data(base_path, data_dir, scenarios_file, results_dir, arraysetup, fs_proc, interp_methods);
         
         % --- STAGE 3: Analyze (Plots 6 Lines Per Grid) ---
         monte_carlo_03_analysis_data(base_path, results_dir, results_txt, cond_name, true, fs_proc);

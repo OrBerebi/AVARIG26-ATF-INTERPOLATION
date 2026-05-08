@@ -5,7 +5,7 @@ function monte_carlo_01_generate_data(base_path, drr_val, fov_cond, room_types, 
     timit_root = "/Users/orberebi/Documents/work/datasets/converted_TIMIT/";
 
     % Simulation Parameters
-    pct_to_run = 0.05; 
+    pct_to_run = 1.0; 
     sim_table_params.N_mc_per_config = 25;
     sim_table_params.base_path = base_path;
     sim_table_params.timit_root = timit_root;

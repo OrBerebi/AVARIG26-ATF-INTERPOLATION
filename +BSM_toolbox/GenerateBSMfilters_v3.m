@@ -169,6 +169,7 @@ Tik = BSMobj.Tik;
 Jan = BSMobj.Jan;
 SNR_lin = BSMobj.SNR_lin;
 lambda = BSMobj.beta;
+%gamma = 1/BSMobj.SNR_lin;
 gamma = 1e-3;
 omega = [BSMobj.th_BSMgrid_vec, BSMobj.ph_BSMgrid_vec, BSMobj.r_BSMgrid_vec];
 sector_ang = BSMobj.sector_ang;

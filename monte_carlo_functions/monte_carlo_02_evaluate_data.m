@@ -120,9 +120,12 @@ function monte_carlo_02_evaluate_data(base_path, data_dir, scenarios_file, resul
                 c_BSM_mls = c_interp.f_mls; 
                 
                 bin_bsm = apply_bsm_fft_domain(mic_signals_speech, c_BSM_mls);
-                [bin_compass, ~, ~, ~] = compass_bsm_encoder_lcmp_adaptive_smoothed_fast(...
-                    mic_signals_speech, ATF_sources, HRTF_direct, permute(c_BSM_mls, [1, 3, 2]), stft_params, lcmp_params);
+                % [bin_compass, ~, ~, ~] = compass_bsm_encoder_lcmp_adaptive_smoothed_fast(...
+                %     mic_signals_speech, ATF_sources, HRTF_direct, permute(c_BSM_mls, [1, 3, 2]), stft_params, lcmp_params);
                 
+                [bin_compass, ~, ~, ~] = compass_bsm_encoder_anecoic(...
+                    mic_signals_speech, ATF_sources, HRTF_direct, permute(c_BSM_mls, [1, 3, 2]), stft_params, lcmp_params);
+
                 eval_data.BinauralSignals.(sprintf('BSM_%s_%s', method, grid_cond)) = bin_bsm(1:max_samples, :);
                 eval_data.BinauralSignals.(sprintf('COMPASS_%s_%s', method, grid_cond)) = bin_compass(1:max_samples, :);
             end

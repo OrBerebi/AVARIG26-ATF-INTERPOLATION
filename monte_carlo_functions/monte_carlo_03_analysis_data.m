@@ -35,6 +35,9 @@ function monte_carlo_03_analysis_data(base_path, results_dir, results_txt_file, 
         
         ref_binaural = data.BinauralSignals.Reference; 
         
+        % Compute Binaural Reference Metrics
+        [bms_ref, ild_ref, ic_ref, f_erb_binaural] = compute_binaural_metrics(ref_binaural, fs_proc, conf);
+        
         for a = 1:length(algos)
             algo = algos{a};
             test_binaural = data.BinauralSignals.(algo); 
@@ -48,9 +51,13 @@ function monte_carlo_03_analysis_data(base_path, results_dir, results_txt_file, 
             [~, mf_R] = calculate_all_metrics(ref_binaural(:,2), aligned_R, fs_proc, conf, ERBstruct);
             stoi_R = stoi(aligned_R, ref_binaural(:,2), fs_proc);
             
+            % Compute Binaural Test Metrics
+            [bms_test, ild_test, ic_test, ~] = compute_binaural_metrics(test_binaural, fs_proc, conf);
+            
             if ~isfield(freq_data, 'axes')
                 freq_data.axes.f_axis = mf_L.f_axis; 
                 freq_data.axes.f_erb  = ERBstruct.f_c;
+                freq_data.axes.f_erb_binaural = f_erb_binaural;
             end
             
             % Accumulate averages across ears
@@ -59,12 +66,18 @@ function monte_carlo_03_analysis_data(base_path, results_dir, results_txt_file, 
                 freq_data.Average.(algo).stft_nmse = [];
                 freq_data.Average.(algo).mag_err = [];
                 freq_data.Average.(algo).bsd = [];
+                freq_data.Average.(algo).bms_sq = [];
+                freq_data.Average.(algo).ild_sq = [];
+                freq_data.Average.(algo).ic_sq = [];
                 freq_data.Scalars.(algo).stoi = [];
             end
             
             freq_data.Average.(algo).stft_nmse(:, end+1) = (mf_L.nmse + mf_R.nmse) / 2;
             freq_data.Average.(algo).mag_err(:, end+1)   = (mf_L.mag_err + mf_R.mag_err) / 2;
             freq_data.Average.(algo).bsd(:, end+1)       = (mf_L.bsd + mf_R.bsd) / 2;
+            freq_data.Average.(algo).bms_sq(:, end+1)    = (bms_ref - bms_test).^2;
+            freq_data.Average.(algo).ild_sq(:, end+1)    = (ild_ref - ild_test).^2;
+            freq_data.Average.(algo).ic_sq(:, end+1)     = (ic_ref - ic_test).^2;
             freq_data.Scalars.(algo).stoi(end+1)         = (stoi_L + stoi_R) / 2;
         end
     end
@@ -72,7 +85,7 @@ function monte_carlo_03_analysis_data(base_path, results_dir, results_txt_file, 
     if plot_flag
         [out_dir, ~, ~] = fileparts(results_txt_file);
         
-        % Generate ONE 2x2 figure per Grid Condition
+        % Generate figures per Grid Condition
         for g = 1:length(grid_conditions)
             grid_cond = grid_conditions{g};
             plot_grid_results(freq_data, grid_cond, algos, condition_name, out_dir);
@@ -89,7 +102,8 @@ function plot_grid_results(freq_data, grid_cond, all_algos, condition_name, out_
         grid_algos = [grid_algos; {'BSM_True_Measured'; 'COMPASS_True_Measured'}];
     end
     
-    fig = figure('Name', sprintf('Metrics: %s - %s', condition_name, grid_cond), ...
+    % --- FIGURE 1: SPECTRAL METRICS & STOI ---
+    fig1 = figure('Name', sprintf('Metrics: %s - %s', condition_name, grid_cond), ...
                  'Position', [100, 100, 1400, 800], 'Color', 'w');
                  
     metrics = {'stft_nmse', 'mag_err', 'bsd'};
@@ -171,8 +185,58 @@ function plot_grid_results(freq_data, grid_cond, all_algos, condition_name, out_
     
     sgtitle(sprintf('Binaural Evaluation | Cond: %s | Grid: %s', strrep(condition_name, '_', '\_'), strrep(grid_cond, '_', '\_')));
     
-    % Save
-    saveas(fig, fullfile(out_dir, sprintf('%s_%s_Metrics.png', condition_name, grid_cond)));
+    % Save Fig 1
+    saveas(fig1, fullfile(out_dir, sprintf('%s_%s_Metrics.png', condition_name, grid_cond)));
+    
+    % % --- FIGURE 2: BINAURAL METRICS (BMS, ILD, IC) ---
+    % fig2 = figure('Name', sprintf('Binaural Metrics: %s - %s', condition_name, grid_cond), ...
+    %              'Position', [150, 150, 1400, 400], 'Color', 'w');
+    % 
+    % bin_metrics = {'bms_sq', 'ild_sq', 'ic_sq'};
+    % bin_titles = {'BMS RMSE', 'ILD RMSE', 'IC RMSE'};
+    % bin_y_labels = {'RMSE (dB)', 'RMSE (dB)', 'RMSE'};
+    % 
+    % for m = 1:3
+    %     subplot(1, 3, m); hold on; grid on;
+    % 
+    %     for a = 1:length(grid_algos)
+    %         algo = grid_algos{a};
+    % 
+    %         % Assign Colors & Line Widths (Same as Fig 1)
+    %         lw = 2;
+    %         if contains(algo, 'OBTA'), c = c_map(1,:); 
+    %         elseif contains(algo, 'SUp'), c = c_map(2,:); 
+    %         elseif contains(algo, 'TIK'), c = c_map(3,:);
+    %         elseif contains(algo, 'True_Measured'), c = [0.3 0.3 0.3]; 
+    %         else, c = [0.5 0.5 0.5]; end
+    % 
+    %         % Assign Line Styles
+    %         if contains(algo, 'BSM_'), ls = '--'; 
+    %         else, ls = '-'; end 
+    % 
+    %         % Clean Legend Name
+    %         if contains(algo, 'True_Measured')
+    %             disp_name = strrep(algo, '_True_Measured', ' (True Grid)');
+    %         else
+    %             disp_name = strrep(strrep(algo, ['_' grid_cond], ''), '_', ' ');
+    %         end
+    % 
+    %         data_matrix_sq = freq_data.Average.(algo).(bin_metrics{m});
+    %         rmse_plot = sqrt(mean(data_matrix_sq, 2)); % RMSE across Monte Carlo iterations
+    %         plot(freq_data.axes.f_erb_binaural, rmse_plot, 'Color', c, 'LineStyle', ls, 'LineWidth', lw, 'DisplayName', disp_name);
+    %     end
+    % 
+    %     set(gca, 'XScale', 'log'); 
+    %     xlim([20 8000]); 
+    %     xlabel('Frequency (Hz)'); ylabel(bin_y_labels{m}); title(bin_titles{m});
+    % 
+    %     if m == 1, legend('Location', 'best', 'NumColumns', 1); end 
+    % end
+    % 
+    % sgtitle(sprintf('Binaural Covariance Errors | Cond: %s | Grid: %s', strrep(condition_name, '_', '\_'), strrep(grid_cond, '_', '\_')));
+    % 
+    % % Save Fig 2
+    % saveas(fig2, fullfile(out_dir, sprintf('%s_%s_Binaural_Metrics.png', condition_name, grid_cond)));
 end
 
 % --- HELPER FUNCTIONS ---
@@ -183,6 +247,7 @@ function [aligned_test, alpha] = align_and_scale(ref, test)
     aligned_test = circshift(test, delay);
     alpha = sum(aligned_test .* ref) / (sum(aligned_test.^2) + 1e-12);
     aligned_test = aligned_test * alpha;
+    
 end
 
 function [out, out_f] = calculate_all_metrics(sig_ref, sig_test, fs, conf, ERBstruct)
@@ -221,4 +286,78 @@ function BSD = BSD_ERB_fast(x_ref, x_test, ERBstruct)
         Hk = abs(fft(ERBstruct.C(:,k), len));
         BSD(k) = abs(10*log10( sum((Hk .* abs(X_test)).^2) / (sum((Hk .* abs(X_ref)).^2) + 1e-12) ));
     end
+end
+
+function [BMS_erb, ILD_erb, IC_erb, f_erb] = compute_binaural_metrics(p_t, fs, conf)
+    % Extracts BMS, ILD, and IC from a binaural signal [N_samples x 2]
+    % using 512 samples with no overlap.
+    
+    win_size = 512;
+    overlap = 0;
+    nfft = 512;
+    
+    % Left and Right channel spectrograms (using Rectangular window for no overlap)
+    [S_L, F, ~] = spectrogram(p_t(:, 1), rectwin(win_size), overlap, nfft, fs);
+    [S_R, ~, ~] = spectrogram(p_t(:, 2), rectwin(win_size), overlap, nfft, fs);
+    
+    % Expected values (mean across time frames) -> Eq 33
+    c_ll = mean(abs(S_L).^2, 2);
+    c_rr = mean(abs(S_R).^2, 2);
+    c_lr = mean(S_L .* conj(S_R), 2);
+    
+    % Compute metrics per frequency bin -> Eq 34, 35, 36
+    BMS_f = 10 * log10(c_ll + c_rr + 1e-12);
+    ILD_f = 10 * log10((c_ll + 1e-12) ./ (c_rr + 1e-12));
+    IC_f  = real(c_lr) ./ (sqrt(c_ll .* c_rr) + 1e-12);
+    
+    % Average over ERB scale 
+    erb_scale = 21.4 * log10(4.37 * F / 1000 + 1);
+    
+    % Define ERB band edges based on conf limits
+    num_erb_bands = 32; 
+    f_min_erb = 21.4 * log10(4.37 * conf.f_low_limit / 1000 + 1);
+    f_max_erb = 21.4 * log10(4.37 * conf.f_high_limit / 1000 + 1);
+    erb_edges = linspace(f_min_erb, f_max_erb, num_erb_bands + 1);
+    
+    BMS_erb = zeros(num_erb_bands, 1);
+    ILD_erb = zeros(num_erb_bands, 1);
+    IC_erb  = zeros(num_erb_bands, 1);
+    f_erb   = zeros(num_erb_bands, 1); 
+    
+    for b = 1:num_erb_bands
+        % Find STFT bins that fall into the current ERB band
+        idx = find(erb_scale >= erb_edges(b) & erb_scale < erb_edges(b+1));
+        
+        if isempty(idx)
+            continue; 
+        end
+        
+        % Average the metric values within this ERB band
+        BMS_erb(b) = mean(BMS_f(idx));
+        ILD_erb(b) = mean(ILD_f(idx));
+        IC_erb(b)  = mean(IC_f(idx));
+        f_erb(b)   = (10^((erb_edges(b) + erb_edges(b+1))/2 / 21.4) - 1) / 4.37 * 1000;
+    end
+end
+
+function metrics = compute_binaural_errors(BMS_ref, ILD_ref, IC_ref, BMS_test, ILD_test, IC_test)
+    % Computes RMSE and biases across frequency bands
+    valid_idx = BMS_ref ~= 0; 
+    N_f = sum(valid_idx);
+    
+    if N_f == 0
+        metrics.bms_rmse = NaN;
+        metrics.ild_rmse = NaN;
+        metrics.ic_rmse  = NaN;
+        metrics.ic_bias  = NaN;
+        return;
+    end
+    
+    metrics.bms_rmse = sqrt((1/N_f) * sum((BMS_ref(valid_idx) - BMS_test(valid_idx)).^2));
+    metrics.ild_rmse = sqrt((1/N_f) * sum((ILD_ref(valid_idx) - ILD_test(valid_idx)).^2));
+    metrics.ic_rmse  = sqrt((1/N_f) * sum((IC_ref(valid_idx) - IC_test(valid_idx)).^2));
+    
+    % Delta IC Bias: IC_test - IC_ref
+    % Positive bias = test is too coherent (lacking envelopment)
+    metrics.ic_bias = (1/N_f) * sum(IC_test(valid_idx) - IC_ref(valid_idx));
 end

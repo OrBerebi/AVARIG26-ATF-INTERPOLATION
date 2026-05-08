@@ -49,7 +49,8 @@ switch simType
         % Generate the Spherical Harmonic RIR for the REVERB ONLY
         if ~isempty(param_reverb)
             [RIR_SH_t_reverb, ~, roomParams] = image_method.rir_from_parametric(roomsim_fs, param_reverb.delay, param_reverb.amp, param_reverb.omega, "array_type", "anm", "N", N_INFTY);
-            DRR = roomParams.DRR; T60 = roomParams.T60; Rc  = roomParams.rd;
+            %DRR = roomParams.DRR; T60 = roomParams.T60; Rc  = roomParams.rd;
+            DRR = roomParams.DRR; T60 = roomParams.T60; 
         else
             RIR_SH_t_reverb = zeros(1024, (N_INFTY+1)^2); % Empty buffer
             DRR = Inf; T60 = 0; Rc = Inf;
@@ -169,7 +170,7 @@ res_out.p_array_f  = fft(p_array_t, NFFT, 1);
 res_out.RIR_SH_t   = RIR_SH_t_reverb; % Returning Reverb SH only for reference
 res_out.T60        = T60;
 res_out.T60_target = roomsetup.T60_target;
-res_out.Rc         = Rc;
+%res_out.Rc         = Rc;
 res_out.DRR        = DRR;
 res_out.src_gain   = src_gain;
 res_out.fs         = fs_out;
